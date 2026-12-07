@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>График смен официантов</title>
+  <script>try{const s=JSON.parse(localStorage.getItem('ws.ui.v2'));document.documentElement.dataset.theme=s?.theme||'system'}catch(e){document.documentElement.dataset.theme='system'}</script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand"><span class="brand-mark">ГС</span><div><h1>График смен</h1><p id="periodLabel"></p></div></div>
+    <div class="toolbar">
+      <div class="segmented"><button id="prevBtn" aria-label="Предыдущий период">‹</button><button id="todayBtn">Сегодня</button><button id="nextBtn" aria-label="Следующий период">›</button></div>
+      <button id="periodBtn" class="button"><span>▣</span> Период</button>
+      <button id="themeBtn" class="icon-button" aria-label="Переключить тему">☼</button>
+      <button id="settingsBtn" class="button">Настройки</button>
+      <div class="menu-wrap"><button id="exportBtn" class="button primary">Экспорт</button><div id="exportMenu" class="menu hidden">
+        <button data-export="png">Изображение PNG</button><button data-export="csv">Таблица CSV</button><button data-export="print">PDF / Печать</button><hr><button data-export="json">Резервная копия JSON</button><button data-export="import">Импортировать JSON</button>
+      </div></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="overview no-print" aria-label="Сводка">
+      <article><span>Сотрудники</span><strong id="staffStat">0</strong><small>в графике</small></article>
+      <article><span>Смены</span><strong id="shiftStat">0</strong><small>за период</small></article>
+      <article><span>Рабочие часы</span><strong id="hoursStat">0</strong><small>без вычета перерывов</small></article>
+      <div class="view-actions">
+        <select id="daySelect" aria-label="День для мобильного списка"></select>
+        <div class="segmented mobile-view"><button data-view="table" class="active">Таблица</button><button data-view="list">День</button></div>
+        <button id="undoBtn" class="icon-button" title="Отменить" aria-label="Отменить">↶</button><button id="redoBtn" class="icon-button" title="Повторить" aria-label="Повторить">↷</button>
+      </div>
+    </section>
+
+    <section class="schedule-card">
+      <div class="table-tools no-print">
+        <div class="quick-shifts"><span>Быстро:</span><button data-quick="8/23">8/23</button><button data-quick="8/16">8/16</button><button data-quick="12/23">12/23</button></div>
+        <div><button id="copyWeekBtn" class="text-button">Копировать прошлый период</button><button id="clearBtn" class="text-button danger">Очистить период</button></div>
+      </div>
+      <div id="tableView" class="table-scroll"><table id="scheduleTable"></table></div>
+      <div id="listView" class="day-list hidden"></div>
+      <div class="save-state no-print"><span></span><span id="saveText">Все изменения сохранены</span></div>
+    </section>
+  </main>
+
+  <div id="backdrop" class="backdrop hidden"></div>
+  <aside id="settingsPanel" class="drawer" aria-hidden="true">
+    <div class="drawer-head"><div><h2>Настройки</h2><p>Сотрудники и отображение</p></div><button class="icon-button" data-close>×</button></div>
+    <div class="drawer-body">
+      <section><div class="section-title"><h3>Сотрудники</h3><button id="addEmployeeBtn" class="button small">+ Добавить</button></div><div id="employeeList" class="employee-list"></div><button id="addBlankBtn" class="text-button">+ Добавить пустую строку</button></section>
+      <section><h3>Период</h3><div class="field-grid"><label>Начало<input id="startDate" type="date"></label><label>Количество дней<input id="daysCount" type="number" min="1" max="31"></label></div><div class="inline-buttons"><button id="removeDayBtn" class="button">− Столбец</button><button id="addDayBtn" class="button">+ Столбец</button></div></section>
+      <section><h3>Оформление</h3><label>Тема<select id="themeSelect"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><label class="check"><input id="totalsToggle" type="checkbox"><span>Показывать итоговые часы</span></label></section>
+      <section><button id="resetBtn" class="button danger full">Восстановить настройки по умолчанию</button></section>
+    </div>
+  </aside>
+
+  <dialog id="periodDialog"><form method="dialog"><div class="modal-head"><h2>Выбрать период</h2><button value="cancel" class="icon-button">×</button></div><div class="field-grid"><label>С<input id="periodStart" type="date" required></label><label>По<input id="periodEnd" type="date" required></label></div><p id="periodError" class="error"></p><div class="modal-actions"><button value="cancel" class="button">Отмена</button><button id="applyPeriodBtn" value="default" class="button primary">Применить</button></div></form></dialog>
+  <dialog id="shiftDialog"><form method="dialog"><div class="modal-head"><div><h2 id="shiftDialogTitle">Смена</h2><p id="shiftDialogDate"></p></div><button value="cancel" class="icon-button">×</button></div><label>Быстрый ввод<input id="shiftQuick" inputmode="numeric" placeholder="8/23"></label><div class="field-grid"><label>Начало<input id="shiftStart" type="time"></label><label>Окончание<input id="shiftEnd" type="time"></label></div><p id="shiftError" class="error"></p><div class="modal-actions"><button id="deleteShiftBtn" value="default" class="button danger">Удалить</button><button value="cancel" class="button">Отмена</button><button id="saveShiftBtn" value="default" class="button primary">Сохранить</button></div></form></dialog>
+  <dialog id="exportDialog"><form method="dialog"><div class="modal-head"><h2>Экспорт изображения</h2><button value="cancel" class="icon-button">×</button></div><div class="field-grid"><label>Оформление<select id="exportTheme"><option value="light">Светлое</option><option value="dark">Тёмное</option></select></label><label class="check export-check"><input id="exportTotals" type="checkbox" checked><span>Добавить часы</span></label></div><canvas id="previewCanvas"></canvas><div class="modal-actions"><button value="cancel" class="button">Отмена</button><button id="downloadPngBtn" value="default" class="button primary">Скачать PNG</button></div></form></dialog>
+  <input id="importInput" type="file" accept="application/json,.json" hidden>
+  <div id="toastRegion" class="toasts" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
